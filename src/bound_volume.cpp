@@ -33,25 +33,47 @@ BVH::Node *BVH::workerBVH(std::vector<Intersect::Triangle> &primArray, std::vect
     Node *newNode = new Node(); // allocate memory for new node
     n = primArray.size();
 
-    // CREATE BASE NODE
-    if (endIndex - startIndex == n)
-    {
-        newNode->boundBox.startIndex = 0;
-        newNode->boundBox.endIndex = n;
-        newNode->boundBox.boxMin = glm::vec3(0.0);
-        newNode->boundBox.boxMax = glm::vec3(0.0);
-    }
-
     // CHECK FOR LEAF NODE
     if (endIndex - startIndex <= 1)
     {
+        // STORE NODE VALUES
         newNode->left = nullptr;
         newNode->right = nullptr;
         newNode->boundBox.startIndex = startIndex;
         newNode->boundBox.endIndex = endIndex;
-        newNode->boundBox.boxMin = boxMin;
-        newNode->boundBox.boxMax = boxMax;
 
+        // SAFEGUARD FOR EMPTY ARRAY
+        if (endIndex > startIndex) // one primitive
+        {
+            glm::vec3 p0, p1, p2;
+
+            // TRIANGLE CONSTRUCTION
+            if (primArray[startIndex].faces.x >= 0) // check for faces
+            {
+                p0 = vertBuffer[int(primArray[startIndex].faces.x) - 1];
+                p1 = vertBuffer[int(primArray[startIndex].faces.y) - 1];
+                p2 = vertBuffer[int(primArray[startIndex].faces.z) - 1];
+            }
+            else
+            {
+                p0 = primArray[startIndex].p0;
+                p1 = primArray[startIndex].p1;
+                p2 = primArray[startIndex].p2;
+            }
+
+            // GRAB PRIMITVE MIN AND MAX SIZE
+            glm::vec3 primMin = glm::min(p0, glm::min(p1, p2));
+            glm::vec3 primMax = glm::max(p0, glm::max(p1, p2));
+            newNode->boundBox.boxMin = primMin;
+            newNode->boundBox.boxMax = primMax;
+        }
+        else // no primitives, empty
+        {
+            newNode->boundBox.boxMin = boxMin;
+            newNode->boundBox.boxMax = boxMax;
+        }
+
+        // CREATE NODE
         nodeTotal++;
         return newNode;
     }
@@ -91,6 +113,12 @@ BVH::Node *BVH::workerBVH(std::vector<Intersect::Triangle> &primArray, std::vect
         boxMin = glm::min(boxMin, primMin);
         boxMax = glm::max(boxMax, primMax);
     }
+
+    // STORE NODE VALUES
+    newNode->boundBox.startIndex = startIndex;
+    newNode->boundBox.endIndex = endIndex;
+    newNode->boundBox.boxMin = boxMin;
+    newNode->boundBox.boxMax = boxMax;
 
     // FIND LONGEST AXIS
     glm::vec3 boxSize = boxMax - boxMin;
