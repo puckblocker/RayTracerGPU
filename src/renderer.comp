@@ -336,6 +336,7 @@ vec3 directionalLight(HitInfo, inout vec3, int);
 vec3 areaLight(HitInfo, inout vec3, inout float, int);
 
 LocalSpaceData localSpacePrep(Ray, uint);
+bool intersectBBox(Ray, BoundBox);
 HitInfo intersectSphere(Ray, Sphere);
 HitInfo intersectTriangle(Ray, Triangle);
 HitInfo intersectPlane(Ray, Plane);
@@ -450,9 +451,56 @@ vec3 tracer(Ray ray)
         // INTERSECTION CHECK
         // ----------------------------------------
 
-        // SPHERE CHECK
-        HitInfo tempHit;
+        // BVH INTERSECTION CHECK
+        HitInfo temphit;
         int i = 0;
+        int rightIndices[64];  // right index storage for tree jumping
+        int endPtr = 0; // counter to access last ^ element
+
+        // LOOP THROUGH TREE
+        while(1)
+        {
+            int indexCnt = boundBoxes[i].endIndex - boundBoxes[i].startIndex;
+
+            // CHECK FOR INTERSECTION @ PARENT BOX
+            if (intersectBBox(bounceRay, boundBoxes[i]))
+            {
+                // LEAF NODE CHECK
+                if (indexCnt == 1)
+                {
+                    // PRIMITIVE INTERSECTION CHECK
+                    tempHit = intersectTriangle(bounceRay, triangles[boundBoxes[i].startIndex]);
+                    if (tempHit.valid && tempHit.distance < hitInfo.distance)
+                    {
+                        hitInfo = tempHit;
+                    }
+
+                    // CHECK FOR EMPTY LIST
+                    if (endPtr == 0) break; 
+
+                    // SWITCH INDEX FOR RIGHT NODE CHECK
+                    endPtr--;
+                    i = rightIndices[endPtr];
+                }
+                else
+                {
+                    rightIndices[endPtr] = boundBoxes[i].rightIndex;  // add right index to storage
+                    endPtr++;
+                    i++;    // move to next box (left)
+                }
+            }
+            else
+            {
+                // MISS ROOT NODE CHECK
+                if (endPtr == 0) break;
+
+                // SWITCH INDEX FOR RIGHT NODE CHECK
+                endPtr--;
+                i = rightIndices[endPtr];
+            }
+        }
+
+        // SPHERE CHECK;
         for (i = 0; i < spheres.length(); i++)
         {
             tempHit = intersectSphere(bounceRay, spheres[i]);
@@ -466,16 +514,6 @@ vec3 tracer(Ray ray)
         for (i = 0; i < planes.length(); i++)
         {
             tempHit = intersectPlane(bounceRay, planes[i]);
-            if (tempHit.valid && tempHit.distance < hitInfo.distance)
-            {
-                hitInfo = tempHit;
-            }
-        }
-
-        // TRIANGLE CHECK
-        for (i = 0; i < triangles.length(); i++)
-        {
-            tempHit = intersectTriangle(bounceRay, triangles[i]);
             if (tempHit.valid && tempHit.distance < hitInfo.distance)
             {
                 hitInfo = tempHit;
@@ -681,21 +719,63 @@ vec3 directLighting(inout HitInfo hitInfo, inout Ray bounceRay, inout vec3 w0, v
     Ray shadowRay;
     shadowRay.origin = hitInfo.point + (hitInfo.normal * 0.01f); // offset to avoid self shadowing
     shadowRay.direction = wiDirect;
+    HitInfo shadowHit;
+
+    // SHADOW BLOCK CHECK BVH
+    int shadowIndex = 0;
+    int shadowIndices[64];  // right index storage for tree jumping
+    int shadowPtr = 0; // counter to access last ^ element
+
+    // LOOP THROUGH TREE
+    while(1)
+    {
+        int indexCnt = boundBoxes[shadowIndex].endIndex - boundBoxes[shadowIndex].startIndex;
+
+        // CHECK FOR INTERSECTION @ PARENT BOX
+        if (intersectBBox(shadowRay, boundBoxes[shadowIndex]))
+        {
+            // LEAF NODE CHECK
+            if (indexCnt == 1)
+            {
+                // SHADOW BLOCK CHECK TRIANGLE
+                shadowHit = intersectTriangle(shadowRay, triangles[boundBoxes[shadowIndex].startIndex]);
+
+                if (shadowHit.valid && shadowHit.distance < (lightDist - 0.0001) && hitInfo.objID != shadowHit.objID)
+                {
+                    inShadow = true;
+                    break;
+                }
+
+                // CHECK FOR EMPTY LIST
+                if (shadowPtr == 0) break; 
+
+                // SWITCH INDEX FOR RIGHT NODE CHECK
+                shadowPtr--;
+                shadowIndex = shadowIndices[shadowPtr];
+            }
+            else
+            {
+                shadowIndices[shadowPtr] = boundBoxes[shadowIndex].rightIndex;  // add right index to storage
+                shadowPtr++;
+                shadowIndex++;    // move to next box (left)
+            }
+        }
+        else
+        {
+            // MISS ROOT NODE CHECK
+            if (shadowPtr == 0) break;
+
+            // SWITCH INDEX FOR RIGHT NODE CHECK
+            shadowPtr--;
+            shadowIndex = shadowIndices[shadowPtr];
+        }
+    }
 
     // SHADOW BLOCK CHECK SPHERE
-    HitInfo shadowHit;
     for (i = 0; i < spheres.length(); i++)
     {
         shadowHit = intersectSphere(shadowRay, spheres[i]);
         if (shadowHit.valid && shadowHit.distance < (lightDist - 0.0001) && hitInfo.objID != shadowHit.objID) // Check for hit and behind object
-            inShadow = true;
-    }
-
-    // SHADOW BLOCK CHECK TRIANGLE
-    for (i = 0; i < triangles.length(); i++)
-    {
-        shadowHit = intersectTriangle(shadowRay, triangles[i]);
-        if (shadowHit.valid && shadowHit.distance < (lightDist - 0.0001) && hitInfo.objID != shadowHit.objID)
             inShadow = true;
     }
 
@@ -1425,6 +1505,29 @@ LocalSpaceData localSpacePrep(Ray ray, uint objID)
 }
 
 // ----------------------------------------
+// BOUNDING BOX INTERSECTION (SLAB)
+// ----------------------------------------
+bool intersectBBox(Ray ray, BoundBox boundBox)
+{
+    // REMINDER TO SELF: Slab is the gap between two parallel planes, x slab would just check against x axis
+
+    // DISTANCE CALCULATION
+    vec3 t0 = (boundBox.boxMin - ray.origin) / ray.direction;  // dist from min slabs (x, y, z)
+    vec3 t1 = (boundBox.boxMax - ray.origin) / ray.direction;  // dist from max slabs
+
+    // IDENTIFY ENTRY AND EXIT WALLS
+    vec3 tEntry = min(t0, t1);
+    vec3 tExit = max(t0, t1);
+
+    // FIND ENTRY MAX AND EXIT MIN
+    float tTrueEntry = max(max(tEntry.x, tEntry.y), tEntry.z);
+    float tTrueExit = min(min(tExit.x, tExit.y), tExit.z);
+
+    // HIT CHECK & BEHIND CAMERA CHECK
+    return (tTrueEntry <= tTrueExit) && (tTrueExit > 0.0); //if the max of the boxMin walls is less than min of boxMax walls then ray intersects all walls at same time)
+}
+
+// ----------------------------------------
 // SPHERE INTERSECTION
 // ----------------------------------------
 HitInfo intersectSphere(Ray ray, Sphere sphere)
@@ -1633,10 +1736,11 @@ HitInfo intersectPlane(Ray ray, Plane plane)
     // RAY CASTING
     float denom = dot(ls.localRay.direction, plane.normal);
 
+    // PARALLEL CHECK
     if(abs(denom) < 0.0001)
         return hitInfo;
         
-    float dist = -dot(ls.localRay.origin - plane.position, plane.normal) / denom;
+    float dist = -dot(ls.localRay.origin - plane.position, plane.normal) / denom;   // numerator finds distance from point, denom factors in angle to find actual distance to hit
 
     // INTERSECT CHECKS
     if (dist > 0.001)
