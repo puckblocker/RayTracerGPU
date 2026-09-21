@@ -30,6 +30,13 @@ target_include_directories(gpu_ray_tracer PRIVATE dependencies
 target_link_libraries(gpu_ray_tracer ${CMAKE_CURRENT_SOURCE_DIR}/glfw3.lib)
 
 # Copy Test & Compute Shader File to Debug
-file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/scene.txt 
-          ${CMAKE_CURRENT_SOURCE_DIR}/src/renderer.comp
-     DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/Debug)
+# file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/scene.txt 
+#           ${CMAKE_CURRENT_SOURCE_DIR}/src/renderer.comp
+#      DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/Debug)
+
+add_custom_command(TARGET gpu_ray_tracer POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${CMAKE_CURRENT_SOURCE_DIR}/scene.txt
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/renderer.comp
+    $<TARGET_FILE_DIR:gpu_ray_tracer>
+)

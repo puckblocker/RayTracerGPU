@@ -90,12 +90,13 @@ struct BoundBox
     int startIndex;
     int endIndex;
     int rightIndex;
+    float padding13;
 
     vec3 boxMin;
-    float padding1;
+    float padding14;
 
     vec3 boxMax;
-    float padding2;
+    float padding15;
 };
 
 layout(std430, binding = 11) buffer bvhBuffer
@@ -336,7 +337,7 @@ vec3 directionalLight(HitInfo, inout vec3, int);
 vec3 areaLight(HitInfo, inout vec3, inout float, int);
 
 LocalSpaceData localSpacePrep(Ray, uint);
-bool intersectBBox(Ray, BoundBox);
+bool intersectBBox(Ray, BoundBox, float);
 HitInfo intersectSphere(Ray, Sphere);
 HitInfo intersectTriangle(Ray, Triangle);
 HitInfo intersectPlane(Ray, Plane);
@@ -452,18 +453,18 @@ vec3 tracer(Ray ray)
         // ----------------------------------------
 
         // BVH INTERSECTION CHECK
-        HitInfo temphit;
+        HitInfo tempHit;
         int i = 0;
         int rightIndices[64];  // right index storage for tree jumping
         int endPtr = 0; // counter to access last ^ element
 
         // LOOP THROUGH TREE
-        while(1)
+        for (int j = 0; j <= 1000; j++)
         {
             int indexCnt = boundBoxes[i].endIndex - boundBoxes[i].startIndex;
 
             // CHECK FOR INTERSECTION @ PARENT BOX
-            if (intersectBBox(bounceRay, boundBoxes[i]))
+            if (intersectBBox(bounceRay, boundBoxes[i], hitInfo.distance))
             {
                 // LEAF NODE CHECK
                 if (indexCnt == 1)
@@ -484,8 +485,11 @@ vec3 tracer(Ray ray)
                 }
                 else
                 {
-                    rightIndices[endPtr] = boundBoxes[i].rightIndex;  // add right index to storage
-                    endPtr++;
+                    if (endPtr < 63)
+                    {
+                        rightIndices[endPtr] = boundBoxes[i].rightIndex;  // add right index to storage
+                        endPtr++;
+                    }
                     i++;    // move to next box (left)
                 }
             }
@@ -616,39 +620,39 @@ vec3 tracer(Ray ray)
             }
 
             // EMISSIVE TRIANGLES
-            for(i = 0; i < triangles.length(); i++)
-            {
-                if (triangles[i].emissive == 1)
-                {
-                    // GRAB EDGES
-                    vec3 edge1 = triangles[i].p1 - triangles[i].p0;
-                    vec3 edge2 = triangles[i].p2 - triangles[i].p0;
+            // for(i = 0; i < triangles.length(); i++)
+            // {
+            //     if (triangles[i].emissive == 1)
+            //     {
+            //         // GRAB EDGES
+            //         vec3 edge1 = triangles[i].p1 - triangles[i].p0;
+            //         vec3 edge2 = triangles[i].p2 - triangles[i].p0;
 
-                    // BARYCENTRIC COORDS
-                    float u = RandFloat();
-                    float v = RandFloat();
-                    if (u + v > 1.0)  // guarantee barycentric rules followed
-                    {
-                        u = 1.0 - u;
-                        v = 1.0 - v;
-                    }
-                    float w = 1.0 - u - v;
+            //         // BARYCENTRIC COORDS
+            //         float u = RandFloat();
+            //         float v = RandFloat();
+            //         if (u + v > 1.0)  // guarantee barycentric rules followed
+            //         {
+            //             u = 1.0 - u;
+            //             v = 1.0 - v;
+            //         }
+            //         float w = 1.0 - u - v;
 
-                    // RANDOM SAMPLING
-                    vec3 randPoint = (triangles[i].p0 * u) + (triangles[i].p1 * v) + (triangles[i].p2 * w);
-                    lightDist = length(randPoint - hitInfo.point);
+            //         // RANDOM SAMPLING
+            //         vec3 randPoint = (triangles[i].p0 * u) + (triangles[i].p1 * v) + (triangles[i].p2 * w);
+            //         lightDist = length(randPoint - hitInfo.point);
 
-                    wiDirect = (randPoint - hitInfo.point) / lightDist;
-                    float A = 0.5 * length(cross(edge1, edge2));
-                    vec3 triNormal = normalize(cross(edge1, edge2));
+            //         wiDirect = (randPoint - hitInfo.point) / lightDist;
+            //         float A = 0.5 * length(cross(edge1, edge2));
+            //         vec3 triNormal = normalize(cross(edge1, edge2));
 
-                    // RETURN DIRECT LIGHTING
-                    Le = triangles[i].albedo * ((A * max(dot(triNormal, -wiDirect), 0.0)) / (lightDist * lightDist));
-                    directLight += directLighting(hitInfo, bounceRay, w0, Le, wiDirect, lightDist);
-                }
-                else
-                    continue;
-            }
+            //         // RETURN DIRECT LIGHTING
+            //         Le = triangles[i].albedo * ((A * max(dot(triNormal, -wiDirect), 0.0)) / (lightDist * lightDist));
+            //         directLight += directLighting(hitInfo, bounceRay, w0, Le, wiDirect, lightDist);
+            //     }
+            //     else
+            //         continue;
+            // }
 
             // INDIRECT LIGHT
             vec3 wiIndirect;
@@ -727,12 +731,12 @@ vec3 directLighting(inout HitInfo hitInfo, inout Ray bounceRay, inout vec3 w0, v
     int shadowPtr = 0; // counter to access last ^ element
 
     // LOOP THROUGH TREE
-    while(1)
+    for (int j = 0; j <= 1000; j++)
     {
         int indexCnt = boundBoxes[shadowIndex].endIndex - boundBoxes[shadowIndex].startIndex;
 
         // CHECK FOR INTERSECTION @ PARENT BOX
-        if (intersectBBox(shadowRay, boundBoxes[shadowIndex]))
+        if (intersectBBox(shadowRay, boundBoxes[shadowIndex], lightDist))
         {
             // LEAF NODE CHECK
             if (indexCnt == 1)
@@ -755,8 +759,12 @@ vec3 directLighting(inout HitInfo hitInfo, inout Ray bounceRay, inout vec3 w0, v
             }
             else
             {
-                shadowIndices[shadowPtr] = boundBoxes[shadowIndex].rightIndex;  // add right index to storage
-                shadowPtr++;
+                if (shadowPtr < 63)
+                {
+                    shadowIndices[shadowPtr] = boundBoxes[shadowIndex].rightIndex;  // add right index to storage
+                    shadowPtr++;
+                }
+
                 shadowIndex++;    // move to next box (left)
             }
         }
@@ -1507,13 +1515,15 @@ LocalSpaceData localSpacePrep(Ray ray, uint objID)
 // ----------------------------------------
 // BOUNDING BOX INTERSECTION (SLAB)
 // ----------------------------------------
-bool intersectBBox(Ray ray, BoundBox boundBox)
+bool intersectBBox(Ray ray, BoundBox boundBox, float maxDist)
 {
     // REMINDER TO SELF: Slab is the gap between two parallel planes, x slab would just check against x axis
 
+    vec3 invDir = 1.0 / ray.direction;
+
     // DISTANCE CALCULATION
-    vec3 t0 = (boundBox.boxMin - ray.origin) / ray.direction;  // dist from min slabs (x, y, z)
-    vec3 t1 = (boundBox.boxMax - ray.origin) / ray.direction;  // dist from max slabs
+    vec3 t0 = (boundBox.boxMin - ray.origin) * invDir;  // dist from min slabs (x, y, z)
+    vec3 t1 = (boundBox.boxMax - ray.origin) * invDir;  // dist from max slabs
 
     // IDENTIFY ENTRY AND EXIT WALLS
     vec3 tEntry = min(t0, t1);
@@ -1524,7 +1534,7 @@ bool intersectBBox(Ray ray, BoundBox boundBox)
     float tTrueExit = min(min(tExit.x, tExit.y), tExit.z);
 
     // HIT CHECK & BEHIND CAMERA CHECK
-    return (tTrueEntry <= tTrueExit) && (tTrueExit > 0.0); //if the max of the boxMin walls is less than min of boxMax walls then ray intersects all walls at same time)
+    return (tTrueEntry <= tTrueExit) && (tTrueExit > 0.0) && (tTrueEntry < maxDist); //if the max of the boxMin walls is less than min of boxMax walls then ray intersects all walls at same time)
 }
 
 // ----------------------------------------

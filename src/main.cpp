@@ -337,6 +337,7 @@ int main()
 
             // EXECUTE GPU WORK GROUPS
             glDispatchCompute(resWidth / 16, resHeight / 16, 1); // work groups of 16 x 16 filling screen res
+            glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
             // SAMPLE COUNT
             sampleCount += 4;
@@ -441,9 +442,7 @@ static void menuManagerWindow(renderState &currentState, string &fileName, strin
 {
     // GUI SETTINGS
     ImGuiWindowFlags window_flags = 0;
-    window_flags |= ImGuiWindowFlags_NoMove;
     window_flags |= ImGuiWindowFlags_NoCollapse;
-    window_flags |= ImGuiWindowFlags_NoResize;
 
     ImGui::Begin("Path Tracer Config Menu", nullptr, window_flags);
 

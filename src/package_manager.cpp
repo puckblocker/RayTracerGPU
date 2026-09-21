@@ -61,7 +61,7 @@ void Packager::loadScene(const std::string &filename, Package &newPackage)
         if (type == "Sphere")
         {
             // Shape Stats
-            Intersect::Sphere newSphere;
+            Intersect::Sphere newSphere = {};
             file >> newSphere.center.x >> newSphere.center.y >> newSphere.center.z;
             file >> newSphere.radius;
             // Material Stats
@@ -83,8 +83,9 @@ void Packager::loadScene(const std::string &filename, Package &newPackage)
         // ========================================
         else if (type == "Triangle")
         {
-            Intersect::Triangle newTriangle;
+            Intersect::Triangle newTriangle = {};
             newTriangle.faces = glm::vec3(-1.0); // ignore the faces
+            newTriangle.faceNorms = glm::vec3(-1.0);
 
             // SHAPE STATS
             file >> newTriangle.p0.x >> newTriangle.p0.y >> newTriangle.p0.z;
@@ -101,7 +102,18 @@ void Packager::loadScene(const std::string &filename, Package &newPackage)
 
         else if (type == "f")
         {
-            Intersect::Triangle newTriangle;
+            Intersect::Triangle newTriangle = {};
+            newTriangle.albedo = glm::vec3(0.73f, 0.73f, 0.73f);
+            newTriangle.metallic = 0.0f;
+            newTriangle.roughness = 1.0f;
+            newTriangle.ior = 1.0f;
+            newTriangle.emissive = 0;
+            newTriangle.z = 0.0f;
+            newTriangle.layerIOR = 1.0f;
+            newTriangle.animated = 0;
+            newTriangle.faces = glm::vec3(-1.0);
+            newTriangle.faceNorms = glm::vec3(-1.0);
+
             float vtIndex;
 
             // BUFFER
@@ -165,7 +177,7 @@ void Packager::loadScene(const std::string &filename, Package &newPackage)
         // ========================================
         else if (type == "Plane")
         {
-            Intersect::Plane newPlane;
+            Intersect::Plane newPlane = {};
             // SHAPE STATS
             file >> newPlane.position.x >> newPlane.position.y >> newPlane.position.z;
             file >> newPlane.normal.x >> newPlane.normal.y >> newPlane.normal.z;
@@ -251,7 +263,7 @@ void Packager::loadScene(const std::string &filename, Package &newPackage)
         else if (type == "Transform")
         {
             // VARIABLES
-            Intersect::xForm trnsfrm;
+            Intersect::xForm trnsfrm = {};
             trnsfrm.transform = glm::mat4(1.0f);
             glm::vec3 rot(1.0f);
             glm::vec3 trns(1.0f);

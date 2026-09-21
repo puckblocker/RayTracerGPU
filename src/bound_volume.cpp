@@ -193,13 +193,23 @@ BVH::Node *BVH::workerBVH(std::vector<Intersect::Triangle> &primArray, std::vect
     rightIndxStart = leftIndxEnd;
     rightIndxEnd = endIndex;
 
+    int leftCount = leftIndxEnd - startIndex;
+    int rightCount = endIndex - rightIndxStart;
+    int totalCount = endIndex - startIndex;
+
     // MANUALLY SPLIT ARRAY (When triangles share vertices and refuse to separate)
-    if (leftIndxEnd == startIndex || leftIndxEnd == endIndex) // if end of left index = start or end, primitives are stuck
+    // if (leftIndxEnd == startIndex || leftIndxEnd == endIndex) // if end of left index = start or end, primitives are stuck
+    // {
+    //     leftIndxEnd = startIndex + (endIndex - startIndex) / 2;
+    //     rightIndxStart = leftIndxEnd;
+    // }
+
+    // MANUALLY SPLIT ARRAY (Lower lop sidedness for tree)
+    if (leftCount == 0 || rightCount == 0 || leftCount < totalCount / 4 || rightCount < totalCount / 4)
     {
         leftIndxEnd = startIndex + (endIndex - startIndex) / 2;
         rightIndxStart = leftIndxEnd;
     }
-
     // ----------------------------------------
     // CREATE BOUNDING BOXES
     // ----------------------------------------

@@ -22,12 +22,13 @@ public:
         int startIndex; // starting point for primtive array
         int endIndex;   // ending point for primitive array
         int rightIndex; // right child index (for GPU traversal)
+        float padding0 = 0.0f;
 
         glm::vec3 boxMin;
-        float padding1 = 0.0;
+        float padding1 = 0.0f;
 
         glm::vec3 boxMax;
-        float padding2 = 0.0;
+        float padding2 = 0.0f;
     };
 
     // ----------------------------------------
