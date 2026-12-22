@@ -1,45 +1,58 @@
 # RayTracerGPU
 
-![Example Render: Cornell Box](100kCornell.png)
+A GPU path tracer written in C++ and OpenGL 4.6 compute shaders, with a custom BVH, physically based materials and OBJ loading. Currently Windows only.
 
-This is a hardware-accelerated path tracer built with C++ and OpenGL 4.6 compute shaders. It provides a highly flexible rendering environment, allowing users to render custom scenes, import 3D geometry, and dial in physically based materials.
+![Example Render: Cornell Box](100kCornell.png)
 
 ## Features
 
-*   **PBR Materials:** Full support for rough and smooth dielectrics, specular surfaces, and conductors.
-*   **Complex Light Transport:** Capable of rendering thin-layered BRDFs.
-*   **Dynamic Cameras:** Includes motion blur and depth of field parameters.
-*   **Diverse Lighting:** Support for area, point, directional, and emissive geometry lights.
-*   **Custom Geometry:** Direct loading of .obj file geometry.
+* **Custom BVH:** built on the CPU, flattened into a linear array and traversed on the GPU with a stack.
+* **Progressive path tracing:** the image refines as samples accumulate.
+* **Materials:** diffuse surfaces, dielectrics and conductors, with adjustable roughness.
+* **Lighting:** point, directional and area lights, plus emissive spheres.
+* **Camera effects:** depth of field, and motion blur for animated spheres.
+* **Geometry:** spheres, planes, triangles and triangulated `.obj` meshes.
+* **GUI:** load scenes, create new ones, pause rendering and save screenshots.
 
-## Usage & Installation
+## How It Works
 
-**For Standard Users:**
-The easiest way to use the ray tracer is to navigate to the **Releases** tab on the right side of this repository. Download the latest `.zip` release, extract it, and run the executable. The built-in graphical user interface will guide you through loading scenes and rendering.
+The BVH splits each box at the midpoint of its longest axis. If that leaves one side with less than a quarter of the triangles, it divides them into two equal halves instead, which limits the depth of the tree. The nodes are stored depth-first, so a left child always follows its parent and only the right child's index needs to be saved.
 
-**For Developers (Building from Source):**
-If you wish to compile the engine yourself, pull the repository and build the source files using standard C++ build tools (like CMake). Ensure your environment is configured for OpenGL and your graphics drivers are up to date.
+A compute shader traces each path through up to five surface hits, sampling the lights directly at each one.
 
-## Formatting .OBJ Files
+## Getting Started
 
-To ensure geometry loads and renders correctly, all `.obj` files must be exported as **Triangulated Meshes** from your 3D software (quads are not currently supported by the parser).
+1. Download the latest `.zip` from the **Releases** tab and extract it.
+2. Run the executable.
+3. Under **Render**, enter a scene file name, click **Use Selected Scene**, then **Start**.
 
-If you want to customize the lighting or camera setup for a specific model, you can paste the text parameters from the `StandardScene` file directly into the top of your `.obj` text file and tweak them to your preference!
+### Building from Source
+
+Requires a GPU and driver that support OpenGL 4.6, plus GLFW, GLAD, GLM, Dear ImGui and stb_image_write.
+
+Keep `renderer.comp` in the program's working directory, since it is loaded at startup.
+
+## Using `.obj` Files
+
+Meshes must be **triangulated**. To set up the camera and lights for a model, paste the settings from the `StandardScene` file at the top of the `.obj` file and adjust them.
 
 ## Known Issues
 
-*   **Operating Systems:** Linux environments are not currently supported.
+* Faces in the `v//vn` format do not load correctly.
+* Layered materials render incorrectly.
+* Emissive triangles are not sampled directly, so they produce noisy lighting on their own.
+* The BVH does not account for object transforms, so transformed triangles may be missing from the render.
+* Linux is not currently supported.
 
 ## Future Plans
 
-*   Implement proper Texture Mapping for imported models.
-*   Integrate Bounding Volume Hierarchies (Bounding Boxes / KD Trees) to optimize complex mesh intersections.
-*   Add internal Tone Mapping for improved exposure control.
-*   Reintroduce Spectral Rendering capabilities.
-*   Implement a physical Power/Wattage multiplier stat for light sources.
-*   Add Volumetric rendering (fog/scattering).
-*   Expand the engine to handle animated sequences.
+* Texture mapping for imported models
+* Tone mapping and exposure control
+* Spectral rendering
+* Light power (wattage) settings
+* Volumetric rendering (fog and scattering)
+* Animated sequences
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
