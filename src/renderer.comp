@@ -80,6 +80,9 @@ layout(std140, binding = 0) uniform CameraBuffer    // bind to port and grab the
 
     vec3 origin;
     float lensDiameter;
+
+    vec2 viewportSize;
+    vec2 padding3;
 } CameraData;   // essentially a new struct
 
 // ----------------------------------------
@@ -371,10 +374,10 @@ void main() {
     basis.xhat = CameraData.xhat;
     basis.yhat = CameraData.yhat;
     viewport.origin = CameraData.origin;
-    image.width = 640;
-    image.height = 640;
-    viewport.width = 2.0;
-    viewport.height = 2.0;
+    image.width = dims.x;
+    image.height = dims.y;
+    viewport.width = CameraData.viewportSize.x;
+    viewport.height = CameraData.viewportSize.y;
     image.pixelHeight = viewport.height / image.height;
     image.pixelWidth = viewport.width / image.width;
 
@@ -413,8 +416,6 @@ void main() {
 
     // Average Radiance Calculation (Monte Carlo)
     color = color / float(smpleAmnt);
-
-    int index = (pixelCoords.y * 640 + pixelCoords.x) * 3; // multiply by 3 to account for RGB components and resWidth to prevent overwriting pixels
 
     // PROGRESSIVE RENDERER (Average Total Samples)
     if (sampleCount > 0)
@@ -693,9 +694,11 @@ vec3 tracer(Ray ray)
         // ----------------------------------------
         else
         {
-            // Set Sky Color
-            finalColor += tempColor * vec3(0.69, 0.88, 1.0);
+            // Set Sky Gradient Color
+            float t = 0.5 * (bounceRay.direction.y + 1.0);
+            vec3 sky = mix(vec3(1.0), vec3(0.5, 0.7, 1.0), t);
 
+            finalColor = tempColor * sky;
             break;
         }
     }
@@ -912,7 +915,8 @@ vec3 FrsRflct(vec3 normal, vec3 direction, vec3 F0)
 // ROUGH SPECULAR (Trowbridge-Reitz)
 float DistrFunc(float alphaSqr, vec3 normal, vec3 wh)
 {
-    float D = alphaSqr / (pi * ((dot(normal, wh) * dot(normal, wh)) * (alphaSqr - 1) + 1));
+    float denom = (pi * ((dot(normal, wh) * dot(normal, wh)) * (alphaSqr - 1) + 1));
+    float D = alphaSqr / (denom * denom);
     return D;
 }
 
@@ -1366,7 +1370,7 @@ vec3 BxDF(HitInfo hitInfo, vec3 w0, inout vec3 wi, inout float pdf)
             vec3 diffuse = (kD * albedo) / pi;
 
             // PBR BRDF RESULT (Direct Lighting)
-            return diffuse * pi;
+            return diffuse;
         }
     }
 
@@ -1476,6 +1480,7 @@ LocalSpaceData localSpacePrep(Ray ray, uint objID)
                 prntFound = true;
                 break;
             }
+            prntFound = false;
         }
 
         if (!prntFound)
@@ -1662,7 +1667,7 @@ HitInfo intersectTriangle(Ray ray, Triangle triangle)
     float a = dot(edge1, h);    // determinant (helps check if parallel to plane)
 
     // CHECK FOR PARALLEL OR INSIDE PLANE OF TRIANGLE (If a is near 0)
-    if (abs(a) < 0.0001)
+    if (abs(a) < 1e-9)
     {
         hitInfo.valid = false;
         return hitInfo;

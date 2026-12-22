@@ -305,4 +305,6 @@ void Packager::loadScene(const std::string &filename, Package &newPackage)
         }
     }
     file.close();
+
+    std::cout << "Loaded: " << newPackage.verticeBuffer.size() << " verts, " << newPackage.triangles.size() << " tris.\n";
 }

@@ -72,6 +72,9 @@ public:
 
         glm::vec3 origin;
         float lensDiameter;
+
+        glm::vec2 viewportSize;
+        glm::vec2 padding3 = glm::vec2(0.0f);
     };
 
     // STRUCT INSTANTIATES

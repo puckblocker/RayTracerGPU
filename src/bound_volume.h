@@ -11,8 +11,8 @@
 class BVH
 {
 public:
-    int n; // number of primtives
-    int nodeTotal;
+    int n = 0; // number of primtives
+    int nodeTotal = 0;
 
     // ----------------------------------------
     // BOUNDING BOXES SETUP

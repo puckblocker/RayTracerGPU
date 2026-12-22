@@ -1,7 +1,5 @@
 **Additional Features to Add In Order**
-Alter scene reader to handle obj files
--Add texture mapping
-Add bound boxes or kd tree
+Add texture mapping
 tone mapping
 Bring spectral rendering back
 Add a power stat to lights

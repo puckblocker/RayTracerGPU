@@ -36,4 +36,5 @@ void Camera::camViewUpdate()
     compCam.xhat = basis.xhat;
     compCam.yhat = basis.yhat;
     compCam.origin = viewport.origin;
+    compCam.viewportSize = glm::vec2(viewport.width, viewport.height);
 }

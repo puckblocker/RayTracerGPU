@@ -38,7 +38,8 @@ const char *fragmentShaderSource = "#version 330 core\n"
                                    "uniform sampler2D screenTexture;\n" // represents the image
                                    "void main()\n"
                                    "{\n"
-                                   "   FragColor = texture(screenTexture, TexCoord);\n" // looks at color at the coords
+                                   "   vec3 c = texture(screenTexture, TexCoord).rgb;\n"
+                                   "   FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);\n"
                                    "}\n\0";
 
 // FORWARD DECLARATION
@@ -46,6 +47,8 @@ void imageSaver(std::vector<float> &, int, int, string);
 static void menuManagerWindow(enum renderState &, string &, string &);
 static void startMenuWindow(enum renderState &, string &, string &);
 static void configMenuWindow(string &);
+bool checkShader(GLuint, const string &);
+bool checkProgram(GLuint, const string &);
 void help();
 
 enum renderState
@@ -81,8 +84,8 @@ int main()
     // DISPLAY SETUP CODE
     // ========================================
     // WINDOW STATS
-    window = glfwCreateWindow(640, 640, "Beef Tracer", NULL, NULL); // sets window stats like resolution and full screen, etc
-    glfwMakeContextCurrent(window);                                 // Sets window to the context we'll be rendering to
+    window = glfwCreateWindow(resWidth, resHeight, "Beef Tracer", NULL, NULL); // sets window stats like resolution and full screen, etc
+    glfwMakeContextCurrent(window);                                            // Sets window to the context we'll be rendering to
 
     // GLAD ERROR CHECKER
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) // tells glad to run through system with the location of all function definitions
@@ -95,11 +98,21 @@ int main()
     GLuint vertexShader = glCreateShader(GL_VERTEX_SHADER);     // create shader and get reference value
     glShaderSource(vertexShader, 1, &vertexShaderSource, NULL); // feed vertex shader the source code from before main
     glCompileShader(vertexShader);                              // compile source code
+    if (!checkShader(vertexShader, "vertex shader"))
+    {
+        glfwTerminate();
+        return -1;
+    }
 
     // Create Reference to Store Fragment Shader
     GLuint fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);     // create shader and get reference value
     glShaderSource(fragmentShader, 1, &fragmentShaderSource, NULL); // feed fragment shader the source code from before main
     glCompileShader(fragmentShader);                                // compile source code
+    if (!checkShader(fragmentShader, "fragment shader"))
+    {
+        glfwTerminate();
+        return -1;
+    }
 
     // Wrap Up Shaders Into Shader Program
     GLuint shaderProgram = glCreateProgram();
@@ -108,6 +121,11 @@ int main()
     glLinkProgram(shaderProgram);                  // wraps up shader program
     glDeleteShader(vertexShader);                  // delete shaders (they are alreday implemented)
     glDeleteShader(fragmentShader);
+    if (!checkProgram(shaderProgram, "shader program"))
+    {
+        glfwTerminate();
+        return -1;
+    }
 
     // Setup Quad Geometry (Two Triangles)
     GLfloat quadVertices[] = {
@@ -159,7 +177,7 @@ int main()
     // Allocate the memory on the GPU (NULL because we haven't uploaded data yet)
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, resWidth, resHeight, 0, GL_RGB, GL_FLOAT, NULL); // creates a 2D texture imaghe (allocates GPU memory) / stores vertices in the texture
 
-    glBindImageTexture(0, texID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(0, texID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F);
 
     // ========================================
     // COMPUTE SHADER SETUP CODE
@@ -186,12 +204,22 @@ int main()
 
     glShaderSource(compShader, 1, &compShaderSourceText, NULL);
     glCompileShader(compShader);
+    if (!checkShader(compShader, "comp shader"))
+    {
+        glfwTerminate();
+        return -1;
+    }
 
     // CREATE COMPUTE SHADER PROGRAM
     GLuint compProg = glCreateProgram();
     glAttachShader(compProg, compShader); // attaches binary to the program
     glLinkProgram(compProg);              // links the code (such as actually making the ports connect and mean something)
     glDeleteShader(compShader);
+    if (!checkProgram(compProg, "comp program"))
+    {
+        glfwTerminate();
+        return -1;
+    }
 
     // SAMPLE COUNT FOR PROGRESIVE
     float sampleCount;
@@ -290,7 +318,7 @@ int main()
 
             // TEXTURE COORDS
             glCreateBuffers(1, &textureID);
-            glNamedBufferData(textureID, packageInfo.textureBuffer.size() * sizeof(glm::vec3), packageInfo.textureBuffer.data(), GL_STATIC_DRAW);
+            glNamedBufferData(textureID, packageInfo.textureBuffer.size() * sizeof(glm::vec2), packageInfo.textureBuffer.data(), GL_STATIC_DRAW);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 10, textureID);
 
             // PLANE
@@ -336,7 +364,7 @@ int main()
             glUniform1f(sampleCountLoc, sampleCount);
 
             // EXECUTE GPU WORK GROUPS
-            glDispatchCompute(resWidth / 16, resHeight / 16, 1); // work groups of 16 x 16 filling screen res
+            glDispatchCompute((resWidth + 15) / 16, (resHeight + 15) / 16, 1); // work groups of 16 x 16 filling screen res
             glMemoryBarrier(GL_ALL_BARRIER_BITS);
 
             // SAMPLE COUNT
@@ -413,9 +441,9 @@ void imageSaver(std::vector<float> &pixelBuffer, int width, int height, string p
         int inIndex = i * 4;
         // OUTGOING VECTOR (RGB)
         int outIndex = i * 3;
-        float r = glm::clamp(pixelBuffer[inIndex], 0.0f, 1.0f);
-        float g = glm::clamp(pixelBuffer[inIndex + 1], 0.0f, 1.0f);
-        float b = glm::clamp(pixelBuffer[inIndex + 2], 0.0f, 1.0f);
+        float r = glm::pow(glm::clamp(pixelBuffer[inIndex], 0.0f, 1.0f), 1.0f / 2.2f);
+        float g = glm::pow(glm::clamp(pixelBuffer[inIndex + 1], 0.0f, 1.0f), 1.0f / 2.2f);
+        float b = glm::pow(glm::clamp(pixelBuffer[inIndex + 2], 0.0f, 1.0f), 1.0f / 2.2f);
 
         byteData[outIndex] = static_cast<unsigned char>(r * 255.0f);
         byteData[outIndex + 1] = static_cast<unsigned char>(g * 255.0f);
@@ -761,4 +789,43 @@ void help()
     ImGui::SeparatorText("START INSTRUCTIONS");
     ImGui::BulletText("To begin, enter your scene's file name, click 'Use Selected Scene', and select start render from the menu. (If you want to use a premade file, drag that file into the cendtral folder)");
     ImGui::BulletText("Optionally you can create your own scene, to do so check out 'Scene Creation'");
+}
+
+// ========================================
+// SHADER ERROR CHECKER
+// ========================================
+bool checkShader(GLuint shader, const string &name)
+{
+    GLint ok = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok); // grabs compile status of shader
+
+    // PRINT ERROR LOG ON COMPILE ERROR
+    if (!ok)
+    {
+        char log[4096];
+        glGetShaderInfoLog(shader, sizeof(log), nullptr, log); // fills log buffer
+        std::cerr << name << " failed to compile.\n"
+                  << log << std::endl;
+    }
+    return ok;
+}
+
+// ========================================
+// PROGRAM ERROR CHECKER
+// ========================================
+bool checkProgram(GLuint program, const string &name)
+{
+    GLint ok = 0;
+    glGetProgramiv(program, GL_LINK_STATUS, &ok);
+
+    // PRINT ERROR LOG ON LINK ERROR
+    if (!ok)
+    {
+        char log[4096];
+        glGetProgramInfoLog(program, sizeof(log), nullptr, log); // fills log buffer
+        std::cerr << name << " failed to link.\n"
+                  << log << std::endl;
+    }
+
+    return ok;
 }
