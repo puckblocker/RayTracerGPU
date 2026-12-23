@@ -531,7 +531,7 @@ vec3 tracer(Ray ray)
         if (hitInfo.valid && hitInfo.emissive == 0)
         {
             float pdf = 1.0;
-            vec3 w0;
+            vec3 w0 = -bounceRay.direction;
             vec3 directLight = vec3(0.0);
             vec3 wiDirect;
             vec3 Le;
